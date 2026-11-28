@@ -4,9 +4,9 @@
 #
 # Source: https://gitlab.wikimedia.org/repos/releng/dev-images/-/tree/main/dockerfiles
 # Includes:
-# * /usr/bin/composer (inherited from "bookworm")
+# * /usr/bin/composer (inherited from "trixie")
 #
-FROM docker-registry.wikimedia.org/dev/bookworm-php-sury
+FROM docker-registry.wikimedia.org/dev/trixie-php-sury
 
 # Install Apache
 RUN apt-get update \
