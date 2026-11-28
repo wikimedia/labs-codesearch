@@ -10,7 +10,7 @@ FROM docker-registry.wikimedia.org/dev/bookworm-php-sury
 
 # Install Apache
 RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y apache2 libapache2-mod-php8.3 \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y apache2 libapache2-mod-php8.5 \
     && rm /var/www/html/index.html \
     && a2enmod rewrite
 
@@ -22,7 +22,7 @@ RUN apt-get update \
 # * php-mustache for codesearch-frontend, https://pecl.php.net/package/mustache
 # * php-zip required by Composer
 RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y php8.3 php8.3-apcu php8.3-cli php8.3-curl php8.3-mustache php8.3-zip
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y php8.5 php8.5-apcu php8.5-cli php8.5-curl php8.5-mustache php8.5-zip
 
 COPY apache.conf /etc/apache2/codesearch-frontend.conf
 
