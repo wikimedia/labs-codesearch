@@ -1,62 +1,49 @@
-FROM php:8.3-apache-bookworm
+# This is NOT FOR PRODUCTION
+#
+# It is instead for the WMCS deployment and local dev.
+#
+# Source: https://gitlab.wikimedia.org/repos/releng/dev-images/-/tree/main/dockerfiles
+# Includes:
+# * /usr/bin/composer (inherited from "bookworm")
+#
+FROM docker-registry.wikimedia.org/dev/bookworm-php-sury
 
-RUN a2enmod rewrite
+# Install Apache
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y apache2 libapache2-mod-php8.3 \
+    && rm /var/www/html/index.html \
+    && a2enmod rewrite
 
-# Install libmustache
-RUN apt-get update && apt-get install automake git libtool -y \
-	&& git clone https://github.com/jbboehr/libmustache /tmp/libmustache \
-	&& cd /tmp/libmustache \
-	# Pin to specific commit, HEAD as of 2024-04-08
-	&& git checkout 4f003a4620994e8817a8d8088acbae3ffd072726 \
-	# Use HTTPS for submodule
-	&& git submodule set-url spec "https://github.com/jbboehr/mustache-spec.git" \
-	&& git submodule update --init \
-	&& autoreconf -fiv && ./configure \
-	&& make && make install && cd / && rm -rf /tmp/libmustache \
-	&& apt-get remove automake git libtool -y && apt-get autoremove -y
+# Install PHP and native PHP extensions
+#
+# * php-apcu for codesearch-frontend
+# * php-cli required by Composer
+# * php-curl for codesearch-frontend
+# * php-mustache for codesearch-frontend, https://pecl.php.net/package/mustache
+# * php-zip required by Composer
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y php8.3 php8.3-apcu php8.3-cli php8.3-curl php8.3-mustache php8.3-zip
 
-# TODO: If we end up using Composer for things other than autoload
-# Install php-zip, required by Composer
-# RUN apt-get install -y libzip-dev zip && docker-php-ext-install zip
+COPY apache.conf /etc/apache2/codesearch-frontend.conf
 
-# https://pecl.php.net/package/mustache
-RUN pecl install mustache-0.9.3 \
-	&& docker-php-ext-enable mustache
+COPY . /srv/app/
 
-# https://pecl.php.net/package/APCu
-RUN pecl install apcu-5.1.24 \
-	&& docker-php-ext-enable apcu
+RUN find /srv/app/static -type f -print0 | xargs -0 sha1sum | sort | sha1sum | head -c 7 > /srv/app/staticversion.txt
 
-# PHP: Enable Opcache and JIT (off by default).
-# https://hub.docker.com/_/php/
-# https://www.php.net/manual/en/opcache.configuration.php
-RUN echo "zend_extension=opcache" >> "$PHP_INI_DIR/php.ini"
-RUN echo "opcache.validate_timestamps=0" >> "$PHP_INI_DIR/php.ini"
-RUN echo "opcache.jit_buffer_size=32M" >> "$PHP_INI_DIR/php.ini"
-# PHP: Default memory_limit: 128M
-RUN echo "memory_limit=128M" >> "$PHP_INI_DIR/php.ini"
-# PHP: Default max_execution_time: 30s
-RUN echo "max_execution_time=30" >> "$PHP_INI_DIR/php.ini"
-# Security hardening
-RUN echo "session.upload_progress.enabled=0" >> "$PHP_INI_DIR/php.ini"
+# Composer: Build a PSR-4 autoloader
+# Don't run `composer install` or `composer update` because we don't
+# have any third-party dependencies. This is only for the autoloader.
+#
+# (If you develop with plain PHP instead of this Dockerfile, then you use
+# a Composer package for Mustache as fallback for native php-mustache.)
+RUN cd /srv/app/ \
+    && rm -rf /srv/app/vendor \
+    && /usr/bin/composer dump-autoload -a
 
-# Install composer
-# Discover versions via https://getcomposer.org/versions#stable.0
-RUN mkdir /srv/composer \
-	&& cd /srv/composer \
-	&& curl --silent --fail --output composer.phar https://getcomposer.org/download/2.8.1/composer.phar \
-	&& chmod +x /srv/composer/composer.phar \
-	&& mv /srv/composer/composer.phar /usr/bin/composer
+WORKDIR /srv/app
 
-COPY . /var/www/html/
-
-RUN find /var/www/html/static -type f -print0 | xargs -0 sha1sum | sort | sha1sum | head -c 7 > /var/www/html/staticversion.txt
-
-# This is basically just to set up a PSR-4 autoloader.
-# (In Docker mode we use native PECL mustache, instead of the Composer package.)
-USER nobody
-RUN cd /var/www/html/ \
-	&& rm -rf /var/www/html/vendor \
-	&& /usr/bin/composer dump-autoload -a
+EXPOSE 80
 
 USER root
+
+ENTRYPOINT ["/usr/sbin/apache2", "-f", "/etc/apache2/codesearch-frontend.conf", "-D", "FOREGROUND"]
