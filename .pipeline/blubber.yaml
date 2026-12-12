@@ -30,11 +30,15 @@ variants:
           distribution: bookworm-wikimedia
           components: [component/php83]
       packages:
+        # Composer requires php-curl, php-intl, php-mbstring, php-zip
         - composer
         - php8.3-apcu
         - php8.3-cli
         - php8.3-curl
+        - php8.3-intl
+        - php8.3-mbstring
         - php8.3-xml
+        - php8.3-zip
         - unzip
     builder:
       requirements:

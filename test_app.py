@@ -35,7 +35,7 @@ def client():
 def test_homepage(client):
     # Redirect to /search/
     rv = client.get('/')
-    assert rv.headers['Location'] == 'http://localhost/search/'
+    assert rv.headers['Location'] == '/search/'
 
 
 def test_index(client, requests_mock):
