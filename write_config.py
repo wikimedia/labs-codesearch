@@ -23,10 +23,11 @@ from configparser import ConfigParser
 import functools
 import json
 import os
-import requests
 import subprocess
 from typing import List
 from urllib.parse import urlparse
+
+import requests
 import yaml
 
 # 90 minutes
@@ -39,12 +40,14 @@ WMF_HOSTS = {
     'gitlab.wikimedia.org',
     'netbox-exports.wikimedia.org',
 }
+USER_AGENT = "codesearch-writeconfig <https://gerrit.wikimedia.org/g/labs/codesearch>"
 
 
 @functools.lru_cache()
 def get_extdist_repos() -> dict:
     r = requests.get(
         'https://www.mediawiki.org/w/api.php',
+        headers={"User-Agent": USER_AGENT},
         params={
             "action": "query",
             "format": "json",
@@ -59,7 +62,7 @@ def get_extdist_repos() -> dict:
 
 @functools.lru_cache()
 def parse_gitmodules(url):
-    r = requests.get(url)
+    r = requests.get(url, headers={"User-Agent": USER_AGENT})
     r.raise_for_status()
     config = ConfigParser()
     config.read_string(r.text)
@@ -103,14 +106,14 @@ def parse_gitmodules(url):
 def _get_gerrit_file(gerrit_name: str, path: str) -> str:
     url = f'https://gerrit.wikimedia.org/g/{gerrit_name}/+/master/{path}?format=TEXT'
     print('Fetching ' + url)
-    r = requests.get(url)
+    r = requests.get(url, headers={"User-Agent": USER_AGENT})
     return base64.b64decode(r.text).decode()
 
 
 def _get_gitlab_file(repo_name: str, path: str, branch="master") -> str:
     url = f'https://gitlab.wikimedia.org/{repo_name}/-/raw/{branch}/{path}'
     print('Fetching ' + url)
-    r = requests.get(url)
+    r = requests.get(url, headers={"User-Agent": USER_AGENT})
     return r.text
 
 
@@ -122,9 +125,13 @@ def _settings_yaml() -> dict:
 
 def gerrit_prefix_list(prefix: str) -> dict:
     """Generator based on Gerrit prefix search"""
-    req = requests.get('https://gerrit.wikimedia.org/r/projects/', params={
-        'p': prefix,
-    })
+    req = requests.get(
+        'https://gerrit.wikimedia.org/r/projects/',
+        headers={"User-Agent": USER_AGENT},
+        params={
+            'p': prefix,
+        }
+    )
     req.raise_for_status()
     data = json.loads(req.text[4:])
     repos = {}
@@ -221,6 +228,7 @@ def wmf_gitlab_group_projects(group: str) -> dict:
     while next_page and next_page <= max_pages:
         resp = requests.get(
             f"https://gitlab.wikimedia.org/groups/{group}/-/children.json",
+            headers={"User-Agent": USER_AGENT},
             params={'per_page': 100, "page": next_page}
         )
         resp.raise_for_status()
